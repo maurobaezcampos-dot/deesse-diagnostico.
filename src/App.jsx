@@ -442,13 +442,7 @@ export default function HairDiagnostic() {
     }
   }
 
-  function formatChilePhone(raw) {
-    const digits = raw.replace(/\D/g, "");
-    if (!digits) return "";
-    if (digits.startsWith("56")) return digits;
-    if (digits.startsWith("9")) return `56${digits}`;
-    return `56${digits}`;
-  }
+    const DEESSE_WHATSAPP = "56987215897";
 
   function getWhatsAppUrl() {
     const diag = buildDiagnosis(answers);
@@ -457,14 +451,10 @@ export default function HairDiagnostic() {
       .map((p) => `• ${p.categoria}: ${p.nombre} (${p.marca})${p.link ? " " + p.link : ""}${p.nota ? " — " + p.nota : ""}`)
       .join("\n");
     const caidaNota = buildCaidaNota(answers);
-    const text = `Diagnóstico capilar${clientName ? " de " + clientName : ""} — Déesse Extensiones\n\n${diag}\n\nRutina sugerida:\n${buildRoutine(answers).map((s, i) => `${i + 1}. ${s}`).join("\n")}\n\nProductos recomendados:\n${productLines}\n\n(Los precios pueden variar levemente según disponibilidad, revisa el valor final en el link)${caidaNota ? "\n\n" + caidaNota : ""}\n\n¿Reservamos tu próxima hora? Escríbenos por este mismo medio.`;
-    const phone = formatChilePhone(clientPhone);
-    return phone
-      ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
-      : `https://wa.me/?text=${encodeURIComponent(text)}`;
-  }
-
-  function getMailtoUrl() {
+    const datosClienta = `${clientName ? "\nNombre: " + clientName : ""}${clientPhone ? "\nWhatsApp: " + clientPhone : ""}${clientEmail ? "\nEmail: " + clientEmail : ""}`;
+    const text = `Hola Déesse, quiero mi diagnóstico capilar${clientName ? " (" + clientName + ")" : ""}:\n${datosClienta}\n\n${diag}\n\nRutina sugerida:\n${buildRoutine(answers).map((s, i) => `${i + 1}. ${s}`).join("\n")}\n\nProductos recomendados:\n${productLines}\n\n(Los precios pueden variar levemente según disponibilidad, revisa el valor final en el link)${caidaNota ? "\n\n" + caidaNota : ""}\n\n¿Reservamos mi próxima hora?`;
+    return `https://wa.me/${DEESSE_WHATSAPP}?text=${encodeURIComponent(text)}`;
+  }function getMailtoUrl() {
     const diag = buildDiagnosis(answers);
     const products = matchProducts(answers);
     const productLines = products
