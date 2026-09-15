@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Sparkles, ChevronRight, Check, Share2, Save, RotateCcw, ShoppingBag, Mail } from "lucide-react";
 
 /* ───────────────────────── Paleta Déesse ───────────────────────── */
@@ -404,6 +404,17 @@ export default function HairDiagnostic() {
   const [clientPhone, setClientPhone] = useState("");
   const [saved, setSaved] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [touched, setTouched] = useState({ name: false, phone: false });
+  const submittedLead = useRef(false);
+
+  function isValidName(v) {
+    return /^[A-Za-zÀ-ÿ ]{2,60}$/.test((v || "").trim());
+  }
+  function isValidPhone(v) {
+    const digits = (v || "").replace(/\D/g, "");
+    return /^(56)?9\d{8}$/.test(digits);
+  }
+  const canStart = acceptedTerms && isValidName(clientName) && isValidPhone(clientPhone);
 
   const progress = Math.round((qIndex / QUESTIONS.length) * 100);
 
@@ -427,6 +438,41 @@ export default function HairDiagnostic() {
     setClientPhone("");
     setSaved(false);
     setAcceptedTerms(false);
+    setTouched({ name: false, phone: false });
+    submittedLead.current = false;
+  }
+
+  useEffect(() => {
+    if (step === "results" && !submittedLead.current) {
+      submittedLead.current = true;
+      submitDiagnosticoLead();
+    }
+  }, [step]);
+
+  async function submitDiagnosticoLead() {
+    try {
+      const diag = buildDiagnosis(answers);
+      const productLines = matchProducts(answers)
+        .map((p) => `${p.categoria}: ${p.nombre} (${p.marca}) desde $${p.precio.toLocaleString("es-CL")}`)
+        .join(" | ");
+      const routine = buildRoutine(answers).join(" | ");
+      const body = new URLSearchParams();
+      body.append("form-name", "diagnostico-deesse");
+      body.append("nombre", clientName);
+      body.append("telefono", clientPhone);
+      body.append("email", clientEmail || "");
+      body.append("diagnostico", diag);
+      body.append("rutina", routine);
+      body.append("productos", productLines);
+      await fetch("https://deesse.cl/", {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString(),
+      });
+    } catch (e) {
+      console.error("No se pudo enviar el registro a Déesse", e);
+    }
   }
 
   async function saveDiagnosis() {
@@ -537,26 +583,34 @@ export default function HairDiagnostic() {
             </p>
             <input
               type="text"
-              placeholder="Nombre de la clienta (opcional)"
+              placeholder="Tu nombre"
               value={clientName}
               onChange={(e) => setClientName(e.target.value)}
-              className="w-full mb-3 px-4 py-3 rounded-xl focus:outline-none"
-              style={{ border: `1px solid ${C.beige}`, backgroundColor: C.card, color: C.ink }}
+              onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+              className="w-full mb-1 px-4 py-3 rounded-xl focus:outline-none"
+              style={{ border: `1px solid ${touched.name && !isValidName(clientName) ? "#B3261E" : C.beige}`, backgroundColor: C.card, color: C.ink }}
             />
+            {touched.name && !isValidName(clientName) && (
+              <p className="text-xs text-left mb-2" style={{ color: "#B3261E" }}>Ingresa tu nombre (solo letras).</p>
+            )}
             <input
               type="tel"
-              placeholder="WhatsApp de la clienta, ej. 9 1234 5678 (opcional)"
+              placeholder="Tu WhatsApp, ej. 9 1234 5678"
               value={clientPhone}
               onChange={(e) => setClientPhone(e.target.value)}
-              className="w-full mb-3 px-4 py-3 rounded-xl focus:outline-none"
-              style={{ border: `1px solid ${C.beige}`, backgroundColor: C.card, color: C.ink }}
+              onBlur={() => setTouched((t) => ({ ...t, phone: true }))}
+              className="w-full mb-1 mt-2 px-4 py-3 rounded-xl focus:outline-none"
+              style={{ border: `1px solid ${touched.phone && !isValidPhone(clientPhone) ? "#B3261E" : C.beige}`, backgroundColor: C.card, color: C.ink }}
             />
+            {touched.phone && !isValidPhone(clientPhone) && (
+              <p className="text-xs text-left mb-2" style={{ color: "#B3261E" }}>Ingresa un WhatsApp chileno válido, ej: 9 1234 5678.</p>
+            )}
             <input
               type="email"
               placeholder="Email de la clienta (opcional)"
               value={clientEmail}
               onChange={(e) => setClientEmail(e.target.value)}
-              className="w-full mb-6 px-4 py-3 rounded-xl focus:outline-none"
+              className="w-full mb-6 mt-2 px-4 py-3 rounded-xl focus:outline-none"
               style={{ border: `1px solid ${C.beige}`, backgroundColor: C.card, color: C.ink }}
             />
             <label
@@ -584,13 +638,16 @@ export default function HairDiagnostic() {
               </span>
             </label>
             <button
-              onClick={() => acceptedTerms && setStep("quiz")}
-              disabled={!acceptedTerms}
+              onClick={() => {
+                setTouched({ name: true, phone: true });
+                if (canStart) setStep("quiz");
+              }}
+              disabled={!canStart}
               className="inline-flex items-center gap-2 px-8 py-3 rounded-full font-medium transition-colors"
               style={{
-                backgroundColor: acceptedTerms ? C.cafeDark : C.beige,
-                color: acceptedTerms ? C.ivory : C.muted,
-                cursor: acceptedTerms ? "pointer" : "not-allowed",
+                backgroundColor: canStart ? C.cafeDark : C.beige,
+                color: canStart ? C.ivory : C.muted,
+                cursor: canStart ? "pointer" : "not-allowed",
               }}
             >
               Comenzar diagnóstico <ChevronRight size={18} />
